@@ -3,7 +3,7 @@
 const Game = (() => {
   const hooks = { pad() {}, end() {}, banner() {}, tapped() {}, newGhost() {}, saved() {}, turned() {}, superMove() {} };
   let app, world, ground, things, effects, rangeRing, hint;
-  let level, diff, way = 'wide', size = Data.size.wide, path, s = null, boosts = {};
+  let level, diff, way = 'wide', size = Data.size.wide, path, s = null, hurry = 1, boosts = {};
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -61,7 +61,7 @@ const Game = (() => {
       s.pads.forEach((pad, i) => {
         [pad.x, pad.y] = Maps[level.map][way].pads[i] || [-999, -999];       // a spare spot the other painting lacks
         if (!pad.tower) return;
-        if (pad.x > 0) return place(pad.tower.view, pad);
+        if (pad.x > 0) { pad.tower.extra = extraReach(pad); return place(pad.tower.view, pad); }
         s.coins += pad.tower.spent; pad.tower.view.destroy({ children: true }); pad.tower = null;   // all its coins back
       });
       for (const o of [s.hero, s.dog, ...s.drops]) { [o.x, o.y] = [o.y, o.x]; place(o.view, o); }
@@ -79,6 +79,7 @@ const Game = (() => {
     path = buildPath(level.back ? points.slice().reverse() : points);
     ground.removeChildren().forEach(c => c.destroy());
     ground.addChild(Art.map(level.map, way));
+    hurry = Math.max(0.7, Math.min(1.15, path.length / Data.usualPath));
   }
 
   // ---------- the path ----------
@@ -227,7 +228,7 @@ const Game = (() => {
     g.still = Math.max(0, g.still - dt);
     if (s.rewind && !g.what.boss) g.d = Math.max(0, g.d - Data.powers.rewind.speed * dt);
     else if (g.blown > 0) { g.blown -= dt; g.d = Math.max(0, g.d - Data.blowSpeed * (g.what.boss ? 0.2 : 1) * dt); }
-    else if (!held) g.d += g.what.speed * diff.ghostSpeed * pace * dt;
+    else if (!held) g.d += g.what.speed * diff.ghostSpeed * hurry * pace * dt;
     if (!held) { g.bob += dt * 4; g.view.animate(dt); }
     const p = along(g.d);
     g.x = p.x; g.y = p.y;
@@ -310,7 +311,8 @@ const Game = (() => {
   }
 
   // ---------- towers ----------
-  const reach = t => t.stats.range * (1 + boost('telescope'));
+  const reach = t => t.stats.range * (1 + boost('telescope')) + (t.extra || 0);
+  const extraReach = pad => Math.max(0, Math.min(...path.points.map(p => dist(p, pad))) - Data.easyReach);
   const slowDown = (g, stats) => { if (stats.slow && !g.what.boss) { g.slow = Math.min(g.slow, stats.slow); g.slowFor = stats.slowFor; } else if (stats.slow) { g.slow = 0.75; g.slowFor = stats.slowFor; } };
 
   function stepTowers(dt) {
@@ -665,6 +667,7 @@ const Game = (() => {
   function redraw(pad) {
     const t = pad.tower;
     t.stats = Data.stage(t.kind, t.step, t.pick);
+    t.extra = extraReach(pad);
     t.charge = 0; t.waited = 0;                        // a super move is ready as soon as the tower is
     if (t.view) t.view.destroy({ children: true });
     t.view = Art.tower(t.kind, t.step, t.pick, t.stats.art);
@@ -677,7 +680,7 @@ const Game = (() => {
   function showRange(pad, range) {
     if (!s) return;
     rangeRing.clear();
-    if (pad) rangeRing.circle(pad.x, pad.y, range * (1 + boost('telescope'))).fill({ color: 0x8affea, alpha: 0.12 }).stroke({ width: 4, color: 0x8affea, alpha: 0.7 });
+    if (pad) rangeRing.circle(pad.x, pad.y, range * (1 + boost('telescope')) + extraReach(pad)).fill({ color: 0x8affea, alpha: 0.12 }).stroke({ width: 4, color: 0x8affea, alpha: 0.7 });
   }
 
   // ---------- powers ----------

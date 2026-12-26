@@ -68,7 +68,7 @@ const UI = (() => {
     const grid = el('grid levels');
     for (let i = worldShown * 6; i < worldShown * 6 + 6; i++) {
       const level = Data.levels[i], b = button(i > open ? '<b class="lock">🔒</b>' : `<b>${i + 1}</b>${starRow(Save.best(i))}`, () => showLevel(i), 'level' + (i === open ? ' newest' : ''));
-      b.style.backgroundImage = `url(${Art.file(`map-${level.map}-wide`)})`;
+      b.style.backgroundImage = `url(${Art.file(`map-${level.map}-${innerHeight > innerWidth ? 'tall' : 'wide'}`)})`;
       b.disabled = i > open; b.setAttribute('aria-label', level.name);
       if (level.back) b.classList.add('back');
       if (i % 6 === 5 && i <= open) b.insertAdjacentHTML('beforeend', `<span class="boss">${pic(level.last)}</span>`);

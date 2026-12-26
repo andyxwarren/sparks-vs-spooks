@@ -91,6 +91,8 @@ const Data = {
         { cost: 155, name: 'Boogie night', range: 275, every: 4.2, cheer: 0.55, dance: 1.9, super: { move: 'boogie', charge: 20, lasts: 3.5, damage: 80 } } ] ] },
   },
   sellBack: 0.7,
+  usualPath: 3400,           // on a shorter path spooks go slower, on a longer one faster, so every map gives about the same time
+  easyReach: 125,            // a build spot further than this from the path gives its tower that much more reach
   blowSpeed: 700,            // how fast a tornado carries spooks backwards
 
   hero: { speed: 280, range: 165, every: 0.5, damage: 8 },
