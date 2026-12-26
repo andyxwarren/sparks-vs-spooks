@@ -1,7 +1,7 @@
 // The rules of one level: spooks follow the path, towers and the hero stop them.
 // This file knows nothing about buttons or menus; ui.js listens through Game.hooks.
 const Game = (() => {
-  const hooks = { pad() {}, end() {}, banner() {}, tapped() {}, newGhost() {}, saved() {}, turned() {} };
+  const hooks = { pad() {}, end() {}, banner() {}, tapped() {}, newGhost() {}, saved() {}, turned() {}, superMove() {} };
   let app, world, ground, things, effects, rangeRing, hint;
   let level, diff, way = 'wide', size = Data.size.wide, path, s = null, boosts = {};
 
@@ -129,7 +129,7 @@ const Game = (() => {
         return { x, y, tower: null };
       }),
       // seconds left of each passing effect
-      frozen: 0, wrench: 0, bone: 0, magnet: 0, shoes: 0, shield: 0, rewind: 0,
+      frozen: 0, wrench: 0, rave: 0, shake: 0, bone: 0, magnet: 0, shoes: 0, shield: 0, rewind: 0,
       speed: 1, paused: false, over: false,
       powers: Object.fromEntries(options.pockets.map(k => [k, 0])),        // seconds until each is ready again
     };
@@ -148,6 +148,7 @@ const Game = (() => {
   }
   function stop() {
     s = null;
+    if (world) world.pivot.set(0);
     if (world) world.removeChildren().forEach(c => c.destroy({ children: true }));
   }
 
@@ -173,8 +174,10 @@ const Game = (() => {
   // ---------- one moment of game time ----------
   function step(dt) {
     s.clock += dt;
-    for (const k of ['frozen', 'wrench', 'bone', 'magnet', 'shoes', 'shield', 'rewind']) s[k] = Math.max(0, s[k] - dt);
+    for (const k of ['frozen', 'wrench', 'rave', 'shake', 'bone', 'magnet', 'shoes', 'shield', 'rewind']) s[k] = Math.max(0, s[k] - dt);
     for (const k in s.powers) s.powers[k] = Math.max(0, s.powers[k] - dt);
+    const wobble = Math.min(1, s.shake * 3) * 9;
+    world.pivot.set(rand(-wobble, wobble), rand(-wobble, wobble));
     stepWaves(dt); if (s.over) return;
     stepGhosts(dt); if (s.over) return;
     stepTowers(dt); if (s.helpers.hero) stepHero(dt); stepShots(dt); stepDrops(dt); if (s.helpers.dog) stepDog(dt); stepFades(dt); stepHint();
@@ -208,7 +211,7 @@ const Game = (() => {
     const what = Data.ghosts[kind], view = Art.ghost(what.looks || kind), bar = new PIXI.Graphics();
     view.addChild(bar);
     const hp = what.hp * diff.ghostHp * (s.helpers.hero ? 1 : Data.noHero.ghostHp[s.difficulty]) * (1 + Data.tougherEachWave * (s.wave - 1)) * (1 + Data.tougherEachLevel * s.level);
-    const g = { kind, what, d, hp, max: hp, slow: 1, slowFor: 0, still: 0, fizz: 0, fizzFor: 0, guard: what.guard || 0, timer: 0, hidden: false,
+    const g = { kind, what, d, hp, max: hp, slow: 1, slowFor: 0, still: 0, blown: 0, fizz: 0, fizzFor: 0, guard: what.guard || 0, timer: 0, hidden: false,
       dir: 1, bob: rand(0, 6), view, bar, x: 0, y: 0 };
     s.ghosts.push(g); things.addChild(view);
     moveGhost(g, 0);
@@ -223,6 +226,7 @@ const Game = (() => {
     const held = s.frozen || g.still > 0;
     g.still = Math.max(0, g.still - dt);
     if (s.rewind && !g.what.boss) g.d = Math.max(0, g.d - Data.powers.rewind.speed * dt);
+    else if (g.blown > 0) { g.blown -= dt; g.d = Math.max(0, g.d - Data.blowSpeed * (g.what.boss ? 0.2 : 1) * dt); }
     else if (!held) g.d += g.what.speed * diff.ghostSpeed * pace * dt;
     if (!held) { g.bob += dt * 4; g.view.animate(dt); }
     const p = along(g.d);
@@ -315,9 +319,11 @@ const Game = (() => {
       const t = pad.tower;
       if (!t) continue;
       if (t.asleep > 0) { t.asleep = Math.max(0, t.asleep - dt); t.view.tint = t.asleep ? 0x8a7fc0 : 0xffffff; continue; }
-      t.view.animate(dt);
+      const move = t.stats.super;
+      t.view.animate(dt, move && { charged: 1 - t.charge / move.charge });
+      if (move) stepSuper(pad, t, dt);
       const cheer = Math.max(0, ...discos.filter(p => p !== pad && dist(p, pad) < reach(p.tower)).map(p => p.tower.stats.cheer));
-      t.wait -= dt * (s.wrench ? 2 : 1) * (1 + cheer) * (1 + boost('toolbox'));
+      t.wait -= dt * (s.wrench || s.rave ? 2 : 1) * (1 + cheer) * (1 + boost('toolbox'));
       if (t.wait > 0) continue;
       if (work[t.kind](pad, t, t.stats)) { t.wait = t.stats.every; t.view.mood.kick = 1; }
     }
@@ -330,11 +336,12 @@ const Game = (() => {
       const [g] = targets(pad, reach(t));
       if (!g) return false;
       let from = g; const hit = [g];
-      bolt(muzzle(pad, t), g); hurt(g, stats.damage, 'zap');
+      const colour = t.step < 2 ? 0xfff27a : Data.towers.zap.glow, wide = 1 + t.step * 0.3;
+      bolt(muzzle(pad, t), g, colour, wide); hurt(g, stats.damage, 'zap');
       for (let i = 0; i < (stats.chain || 0); i++) {
         const next = s.ghosts.find(o => !hit.includes(o) && !o.hidden && dist(o, from) < 140);
         if (!next) break;
-        bolt({ x: from.x, y: from.y - 30 }, next); hit.push(next); from = next;
+        bolt({ x: from.x, y: from.y - 30 }, next, colour, wide); hit.push(next); from = next;
         hurt(next, stats.damage * 0.6, 'zap');
       }
       Sound.play('zap');
@@ -379,13 +386,85 @@ const Game = (() => {
     const near = targets(pad, reach(t), stats.volley || 1);
     if (!near.length) return false;
     for (const g of near) {
-      const from = muzzle(pad, t), view = Art.shot(t.kind);
+      const from = muzzle(pad, t), view = Art.shot(t.kind, 1 + t.step * 0.18);
       place(view, from); effects.addChild(view);
       s.shots.push({ kind: t.kind, stats, ...from, aim: g, to: { x: g.x, y: g.y - 30 }, view });
     }
     Sound.play(t.kind);
     return true;
   }
+
+  // ---------- super moves: what a tower at its last stage can do ----------
+  const ready = pad => !!pad.tower && !!pad.tower.stats.super && pad.tower.charge <= 0 && !pad.tower.asleep;
+  function stepSuper(pad, t, dt) {
+    if (t.charge > 0) { t.charge -= dt; t.waited = 0; if (t.charge <= 0) { t.charge = 0; Sound.play('star'); } return; }
+    if (!diff.autoSuper || s.ghosts.length < 3) return;
+    t.waited += dt;
+    if (t.waited > 6) superMove(pad);
+  }
+  function superMove(pad) {
+    if (!ready(pad) || !s.ghosts.length || s.over) return false;
+    const t = pad.tower, move = t.stats.super, glow = Data.towers[t.kind].glow;
+    t.charge = move.charge; t.waited = 0; t.view.mood.kick = 2;
+    burst({ x: pad.x, y: pad.y - 60 }, 200, glow, 0.35);
+    confetti({ x: pad.x, y: pad.y - 100 }, 18, [glow, 0xffffff, 0xffd84a]);
+    Sound.play('power');
+    moves[move.move](move, pad, muzzle(pad, t));
+    hooks.superMove(t.stats);
+    return true;
+  }
+  const leaders = count => targets({ x: 0, y: 0 }, Infinity, count);
+  const moves = {
+    // lightning on the spooks that are furthest along, wherever they are
+    strike: m => { for (const g of leaders(m.count)) { bolt({ x: g.x + rand(-60, 60), y: -20 }, g, 0x7ae8ff, 2.2); burst({ x: g.x, y: g.y - 20 }, 70, 0x7ae8ff); hurt(g, m.damage * stronger(), 'super'); } s.shake = 0.3; },
+    // one gigantic zap for the toughest spook
+    smash: (m, pad, from) => {
+      const g = toughest();
+      for (let i = 0; i < 3; i++) bolt(from, g, [0xb78aff, 0x7ae8ff, 0xffffff][i], 4 - i);
+      burst({ x: g.x, y: g.y - 30 }, 170, 0xb78aff); s.shake = 0.4; Sound.play('boom');
+      hurt(g, m.damage * stronger(), 'super');
+    },
+    // every spook nearby floats in a gum bubble, stuck
+    trap: (m, pad) => {
+      for (const g of s.ghosts.filter(g => dist(g, pad) < m.radius)) {
+        g.still = m.lasts * (g.what.boss ? 0.4 : 1);
+        const bubble = new PIXI.Graphics().circle(0, 0, 52).fill({ color: 0xff8ac8, alpha: 0.4 }).stroke({ width: 5, color: 0xffd3ea }).circle(-18, -20, 9).fill({ color: 0xffffff, alpha: 0.8 });
+        place(bubble, { x: g.x, y: g.y - 40 }); flash(bubble, g.still);
+        hurt(g, m.damage * stronger(), 'super');
+      }
+    },
+    // blobs of fizzy gum rain all along the path
+    erupt: m => {
+      for (const at of spread(m.count)) blast(at, m.blast, 0x9dff7a, g => { g.fizz = m.fizz * stronger(); g.fizzFor = m.fizzFor; hurt(g, m.damage * stronger(), 'super'); });
+      s.shake = 0.3; Sound.play('boom');
+    },
+    finale: m => {
+      spread(m.count).forEach((at, i) => { const c = [0xff5a5a, 0xffd84a, 0x5ad1ff, 0x9dff7a, 0xff8ae0][i % 5]; confetti(at, 8, [c, 0xffffff]); blast(at, m.blast, c, g => hurt(g, m.damage * stronger(), 'super')); });
+      s.shake = 0.3; Sound.play('boom');
+    },
+    // one enormous bang where the crowd is thickest
+    meteor: m => {
+      const crowd = g => s.ghosts.filter(o => dist(o, g) < m.blast).length;
+      const g = s.ghosts.slice().sort((a, b) => crowd(b) - crowd(a))[0], at = { x: g.x, y: g.y - 20 };
+      burst(at, m.blast * 0.6, 0xffffff, 0.7); confetti(at, 30, [0xff7a3a, 0xffd84a, 0xffffff]);
+      blast(at, m.blast, 0xff7a3a, o => hurt(o, m.damage * stronger(), 'super'));
+      s.shake = 0.6; Sound.play('boom');
+    },
+    iceage: m => { s.frozen = Math.max(s.frozen, m.lasts); for (const g of s.ghosts) burst({ x: g.x, y: g.y - 20 }, 80, 0xbfeaff); Sound.play('fridge'); },
+    icicles: (m, pad, from) => { for (const g of leaders(m.count)) { beam(from, { x: g.x, y: g.y - 30 }, 0xbfeaff); burst({ x: g.x, y: g.y - 20 }, 60, 0xffffff); slowDown(g, { slow: 0.4, slowFor: 3 }); hurt(g, m.damage * stronger(), 'super'); } Sound.play('fridge'); },
+    // a whirlwind that blows every spook back along the path
+    tornado: m => { for (const g of s.ghosts.slice()) { g.blown = m.pull / Data.blowSpeed; burst({ x: g.x, y: g.y - 20 }, 70, 0xd9b8ff); hurt(g, m.damage * stronger(), 'super'); } Sound.play('hoover'); },
+    // swallows the toughest spooks whole; bosses only lose a bite
+    gobble: (m, pad, from) => {
+      for (const g of s.ghosts.slice().sort((a, b) => b.hp - a.hp).slice(0, m.count)) { beam(from, { x: g.x, y: g.y - 30 }, 0xd9b8ff); if (g.what.boss) hurt(g, g.max * m.bossShare, 'super'); else beaten(g); }
+      Sound.play('hoover');
+    },
+    rave: m => { s.rave = m.lasts; for (const p of s.pads) if (p.tower) { p.tower.asleep = 0; p.tower.view.tint = 0xffffff; confetti({ x: p.x, y: p.y - 80 }, 8, [0xff5a5a, 0xffd84a, 0x5ad1ff]); } },
+    boogie: m => { for (const g of s.ghosts.slice()) { g.still = m.lasts * (g.what.boss ? 0.4 : 1); confetti({ x: g.x, y: g.y - 40 }, 5, [0xff8ae0, 0xffd84a, 0x5ad1ff]); hurt(g, m.damage * stronger(), 'super'); } },
+  };
+  const toughest = () => s.ghosts.slice().sort((a, b) => b.hp - a.hp)[0];
+  // so many places among the spooks, shared out from the first in line to the last
+  const spread = count => { const g = leaders(99); return g.length ? Array.from({ length: count }, (_, i) => { const o = g[Math.floor(i * g.length / count)]; return { x: o.x + rand(-30, 30), y: o.y - 20 + rand(-15, 15) }; }) : []; };
 
   function stepShots(dt) {
     for (const shot of s.shots.slice()) {
@@ -491,12 +570,12 @@ const Game = (() => {
 
   // ---------- flashes that fade away ----------
   function flash(view, seconds, more = {}) { effects.addChild(view); s.fades.push({ view, left: seconds, total: seconds, rise: 0, ...more }); }
-  function bolt(a, ghost, colour = 0xfff27a) {
+  function bolt(a, ghost, colour = 0xfff27a, wide = 1) {
     const g = new PIXI.Graphics(), to = { x: ghost.x, y: ghost.y - 30 };
     g.moveTo(a.x, a.y);
     for (let i = 1; i < 5; i++) g.lineTo(a.x + (to.x - a.x) * i / 5 + rand(-12, 12), a.y + (to.y - a.y) * i / 5 + rand(-12, 12));
-    g.lineTo(to.x, to.y).stroke({ width: 10, color: colour, alpha: 0.45, join: 'round' }).stroke({ width: 4, color: 0xffffff, join: 'round' });
-    flash(g, 0.12);
+    g.lineTo(to.x, to.y).stroke({ width: 10 * wide, color: colour, alpha: 0.45, join: 'round' }).stroke({ width: 4 * wide, color: 0xffffff, join: 'round' });
+    flash(g, 0.09 + 0.03 * wide);
   }
   function beam(a, b, colour) {
     flash(new PIXI.Graphics().moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 26, color: colour, alpha: 0.5, cap: 'round' }), 0.35);
@@ -506,12 +585,21 @@ const Game = (() => {
     place(g, at);
     flash(g, 0.3, { grow: true });
   }
+  // little coloured squares that fly up and fall
+  function confetti(at, count, colours) {
+    for (let i = 0; i < count; i++) {
+      const g = new PIXI.Graphics().rect(-6, -4, 12, 8).fill(colours[i % colours.length]);
+      place(g, at); g.rotation = rand(0, 6);
+      flash(g, rand(0.6, 1.1), { vx: rand(-260, 260), vy: rand(-480, -160) });
+    }
+  }
   function stepFades(dt) {
     for (const f of s.fades.slice()) {
       f.left -= dt;
       if (f.left <= 0) { remove(s.fades, f); f.view.destroy({ children: true }); continue; }
       f.view.alpha = f.left / f.total;
       f.view.y -= f.rise * dt;
+      if (f.vx) { f.view.x += f.vx * dt; f.view.y += f.vy * dt; f.vy += 900 * dt; f.view.rotation += 9 * dt; }
       if (f.grow) f.view.scale.set(0.5 + 0.5 * (1 - f.left / f.total));
     }
   }
@@ -528,8 +616,11 @@ const Game = (() => {
     const nearest = (list, far, at = o => o) => list.filter(o => dist(at(o), p) < far(o)).sort((a, b) => dist(at(a), p) - dist(at(b), p))[0];
     const found = nearest(s.drops, () => 60);
     if (found) return collect(found);
+    const move = s.pads.find(q => ready(q) && dist({ x: q.x, y: q.y - q.tower.view.badgeAt }, p) < 62);
+    if (move && superMove(move)) return;
     const pad = nearest(s.pads, q => q.tower ? 95 : 72, q => ({ x: q.x, y: q.y - (q.tower ? 55 : 0) }));
     if (pad && pad.tower && pad.tower.asleep) { pad.tower.asleep = 0; pad.tower.view.tint = 0xffffff; pad.tower.view.mood.kick = 1.5; Sound.play('build'); return; }
+    if (pad && superMove(pad)) return;
     if (pad) { Sound.play('tap'); return hooks.pad(pad); }
     if (!s.helpers.hero) return;
     s.hero.tx = Math.max(30, Math.min(size.w - 30, p.x));
@@ -549,9 +640,9 @@ const Game = (() => {
   }
   // The upgrades a tower can have next: one, two to choose from, or none.
   function upgrades(pad) {
-    const t = Data.towers[pad.tower.kind];
-    if (pad.tower.step === 0) return [t.steps[1]];
-    return pad.tower.step === 1 ? t.picks : [];
+    const { kind, step, pick } = pad.tower;
+    if (step === 1) return [0, 1].map(p => Data.stage(kind, 2, p));
+    return step < 4 ? [Data.stage(kind, step + 1, pick)] : [];
   }
   function upgrade(pad, choice = 0) {
     const stats = upgrades(pad)[choice];
@@ -560,6 +651,8 @@ const Game = (() => {
     pad.tower.step++; pad.tower.spent += price(stats);
     if (pad.tower.step === 2) pad.tower.pick = choice;
     redraw(pad);
+    if (pad.tower.step > 1) confetti({ x: pad.x, y: pad.y - 90 }, pad.tower.step * 8, [Data.towers[pad.tower.kind].glow, 0xffffff, 0xffd84a]);
+    if (pad.tower.step === 4) { Sound.play('win'); hooks.superMove(stats, true); }
     return true;
   }
   const sellValue = pad => Math.round(pad.tower.spent * Data.sellBack);
@@ -570,11 +663,13 @@ const Game = (() => {
     Sound.play('coin');
   }
   function redraw(pad) {
-    const t = pad.tower, all = Data.towers[t.kind];
-    t.stats = t.step === 2 ? all.picks[t.pick] : all.steps[t.step];
+    const t = pad.tower;
+    t.stats = Data.stage(t.kind, t.step, t.pick);
+    t.charge = 0; t.waited = 0;                        // a super move is ready as soon as the tower is
     if (t.view) t.view.destroy({ children: true });
-    t.view = Art.tower(t.kind, t.step);
+    t.view = Art.tower(t.kind, t.step, t.pick, t.stats.art);
     place(t.view, pad); things.addChild(t.view);
+    t.view.badgeAt = Math.min(t.view.badgeAt, pad.y - 45);     // keep the badge on the map
     t.view.mood.kick = 1.5;
     burst({ x: pad.x, y: pad.y - 40 }, 80, 0xffffff);
     Sound.play('build');
@@ -625,7 +720,7 @@ const Game = (() => {
   }
 
   return {
-    hooks, boot, start, stop, setHelpers, step, toScreen, build, upgrades, upgrade, price, sell, sellValue, showRange, usePower, waitFor, nextWave, waiting,
+    hooks, boot, start, stop, setHelpers, step, toScreen, build, upgrades, upgrade, superMove, price, sell, sellValue, showRange, usePower, waitFor, nextWave, waiting,
     get state() { return s; },
   };
 })();

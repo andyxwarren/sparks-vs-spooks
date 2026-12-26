@@ -11,6 +11,10 @@ const Art = (() => {
     'wisp', 'zoomer', 'clanker', 'jelly', 'bat', 'peekaboo', 'tealady', 'butler', 'knight', 'pumpkinking', 'conductor', 'granny',
     'zap', 'gum', 'rocket', 'fridge', 'hoover', 'disco',
     'heart', 'coin', 'star', 'tools', 'bone', 'magnet', 'firework', 'jar', 'shoes', 'bomb', 'present'];
+  // Paintings of upgraded towers, added here as they arrive: <tower>-2 is the second stage,
+  // <tower>-a and <tower>-b the two specials. Until then a tower keeps its first picture and grows.
+  const grown = [];
+  names.push(...grown, 'storm', 'toolbox', 'potion', 'snowbomb', 'clock', 'megaphone');     // the specials' badges
   const file = name => `art/${name}.webp`;
 
   async function loadOne(name) {
@@ -103,13 +107,13 @@ const Art = (() => {
     disco:   { bend: 'tower', wide: 138, foot: [0.5, 0.88], native: 1, grid: 9, muzzle: [0.5, 0.1] },
   };
 
-  function puppet(name) {
-    const kind = kinds[name], texture = tex[name], w = texture.width, h = texture.height, n = kind.grid;
+  function puppet(name, kind = kinds[name], size = 1) {
+    const texture = tex[name], w = texture.width, h = texture.height, n = kind.grid;
     const view = new PIXI.Container();
     const mesh = new PIXI.MeshPlane({ texture, verticesX: n, verticesY: n });
     mesh.autoUpdate = false;
     const buffer = mesh.geometry.getBuffer('aPosition'), bend = bends[kind.bend], p = { x: 0, y: 0 };
-    const k = kind.tall ? kind.tall / h : kind.wide / w;
+    const k = size * (kind.tall ? kind.tall / h : kind.wide / w);
     mesh.scale.set(k); mesh.pivot.set(kind.foot[0] * w, kind.foot[1] * h);
     view.addChild(mesh);
     view.tall = h * k * kind.foot[1]; view.native = kind.native;
@@ -157,13 +161,56 @@ const Art = (() => {
     view.addChildAt(shadow(30), 0);
     return view;
   }
-  function tower(kind, level) {
-    const view = puppet(kind);
-    for (let i = 0; i < level; i++) {
-      const star = icon('star', 30);
-      star.position.set((i - (level - 1) / 2) * 30, 30);
+  // A tower gets bigger at every stage. From the special on it stands in a pool of coloured light, with
+  // sparks circling it and a badge above; at the last stage the badge is the button for its super move.
+  function tower(kind, step, pick, art) {
+    const own = step === 1 ? `${kind}-2` : `${kind}-${pick ? 'b' : 'a'}`, glow = Data.towers[kind].glow;
+    const view = puppet(step && tex[own] ? own : kind, kinds[kind], 1 + step * 0.055);
+    const bend = view.animate, sparks = [];
+    view.sortableChildren = true;
+    for (let i = 0; i < step; i++) {
+      const star = icon('star', 27);
+      star.position.set((i - (step - 1) / 2) * 26, 32); star.zIndex = 3;
       view.addChild(star);
     }
+    if (step < 2) return view;
+
+    const light = new PIXI.Container(), rays = new PIXI.Graphics();
+    for (const [r, a] of [[1, 0.16], [0.82, 0.2], [0.66, 0.26]]) light.addChild(new PIXI.Graphics().circle(0, 0, (84 + step * 12) * r).fill({ color: glow, alpha: a }));
+    if (step === 4) {
+      for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; rays.moveTo(0, 0).lineTo(Math.cos(a - 0.12) * 165, Math.sin(a - 0.12) * 165).lineTo(Math.cos(a + 0.12) * 165, Math.sin(a + 0.12) * 165).fill({ color: glow, alpha: 0.3 }); }
+      light.addChild(rays);
+    }
+    light.scale.y = 0.6; light.zIndex = -2;
+    view.addChild(light);
+    for (let i = 0; i < step + (step === 4 ? 2 : 0); i++) {
+      const spark = new PIXI.Graphics().circle(0, 0, 9).fill({ color: glow, alpha: 0.5 }).circle(0, 0, 4.5).fill(0xffffff);
+      sparks.push(view.addChild(spark));
+    }
+    const badge = new PIXI.Container(), dial = new PIXI.Graphics(), picture = icon(art, 30 + step * 5);
+    badge.addChild(dial, picture); badge.zIndex = 4;
+    view.badgeAt = view.tall + 26;
+    view.addChild(badge);
+
+    let t = Math.random() * 9;
+    view.animate = (dt, info = {}) => {
+      bend(dt, info);
+      t += dt;
+      sparks.forEach((spark, i) => {
+        const a = t * (1 + step * 0.25) + i * Math.PI * 2 / sparks.length;
+        spark.position.set(Math.cos(a) * (62 + step * 7), Math.sin(a) * 30 - 34 - 16 * Math.sin(a * 2 + i));
+        spark.zIndex = Math.sin(a) > 0 ? 2 : -1;
+      });
+      light.alpha = 0.8 + 0.2 * Math.sin(t * 4); rays.rotation = t * 0.6;
+      badge.y = -view.badgeAt + Math.sin(t * 3) * 4;
+      if (info.charged === undefined) return;
+      const full = info.charged >= 1;
+      dial.clear().circle(0, 0, 36).fill({ color: full ? 0xfff6e3 : 0x2a1a45, alpha: full ? 1 : 0.7 }).stroke({ width: 5, color: 0x2a1a45 });
+      if (info.charged > 0) dial.arc(0, 0, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 1.999 * Math.min(1, info.charged)).stroke({ width: 7, color: full ? 0xffd84a : glow });
+      picture.alpha = full ? 1 : 0.6;
+      badge.scale.set(full ? 1.12 + 0.14 * Math.sin(t * 8) : 0.85);
+    };
+    view.animate(0);
     return view;
   }
 
@@ -183,9 +230,10 @@ const Art = (() => {
   const pickup = kind => icon(Data.pickups.kinds[kind].art, 62);
   const coin = () => icon('coin', 36);
   // a shot in flight: a blob of gum or a firework (painted pointing up and to the right)
-  function shot(kind) {
-    if (kind === 'rocket') { const s = icon('firework', 46); s.spin = Math.PI / 4; return s; }
+  function shot(kind, size = 1) {
+    if (kind === 'rocket') { const s = icon('firework', 46 * size); s.spin = Math.PI / 4; return s; }
     const g = new PIXI.Graphics().circle(0, 0, 13).fill(0xff7fb8).stroke({ width: 3, color: 0x7a2a55 }).circle(-4, -4, 4).fill(0xffd3ea);
+    g.scale.set(size);
     g.spin = null;
     return g;
   }

@@ -78,6 +78,7 @@ const UI = (() => {
     const parts = [bar(showPlayers, Data.worlds[worldShown].name, shop, button(pic(me.hero), () => showHeroes(null), 'round'), button('⚙', showGames, 'round')), tabs, grid];
     if (me.going) parts.splice(1, 0, button(`▶ ${pic(Data.difficulty[me.going.difficulty].art)}<span>Carry on: ${Data.levels[me.going.level].name}</span>`, () => play(me.going.level, me.going.difficulty, me.going), 'pill green wide'));
     screen('big', ...parts);
+    parts[0].classList.add('busy');
   }
 
   function showLevel(i) {
@@ -253,7 +254,8 @@ const UI = (() => {
     openPad = pad;
     const ring = $('ring'), at = Game.toScreen(pad);
     const choice = (art, name, stats, onTap) => {
-      const cost = Game.price(stats), b = button(`${pic(art)}${name ? `<span>${name}</span>` : ''}<small>${pic('coin')}${cost}</small>`, () => { if (onTap()) closeRing(); }, 'pick');
+      const stage = pad.tower ? pad.tower.step + 2 : 1, pips = '<em>' + [1, 2, 3, 4, 5].map(i => `<i class="${i <= stage ? 'on' : ''}"></i>`).join('') + '</em>';
+      const cost = Game.price(stats), b = button(`${pic(art)}${name ? `<span>${name}</span>${pips}` : ''}<small>${pic('coin')}${cost}</small>`, () => { if (onTap()) closeRing(); }, 'pick');
       b.dataset.cost = cost;
       b.addEventListener('pointerenter', () => Game.showRange(pad, stats.range));
       return b;
@@ -287,6 +289,8 @@ const UI = (() => {
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => { box.hidden = true; }, 1700);
   }
+  // a tower uses its super move, or has just been given it
+  const superMove = (stats, fresh) => banner(`${pic(stats.art)} ${stats.name}!${fresh ? ' <small>Tap it!</small>' : ''}`);
   // the first time ever that this player meets a kind of spook, say its name
   function newGhost(kind) {
     if (Save.now.seen.includes(kind) || Data.ghosts[kind].boss) return;
@@ -296,7 +300,7 @@ const UI = (() => {
 
   async function begin() {
     await Game.boot($('stage'));
-    Object.assign(Game.hooks, { pad: openRing, tapped: closeRing, turned: closeRing, end: showEnd, banner, newGhost, saved: going => Save.change(g => { g.going = going; }) });
+    Object.assign(Game.hooks, { pad: openRing, tapped: closeRing, turned: closeRing, end: showEnd, banner, superMove, newGhost, saved: going => Save.change(g => { g.going = going; }) });
     $('speed').addEventListener('click', () => { const s = Game.state; s.speed = s.speed === 1 ? 2 : 1; });
     $('pause').addEventListener('click', showPause);
     $('next').addEventListener('click', Game.nextWave);
