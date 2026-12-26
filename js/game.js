@@ -107,7 +107,7 @@ const Game = (() => {
   }
 
   // ---------- starting a level ----------
-  // options: { level, difficulty, hero, boosts, pockets, towers, going }
+  // options: { level, difficulty, hero, helpers, boosts, pockets, towers, going }
   // going is a half-finished level kept by snapshot(), if the player is carrying on with one.
   async function start(options) {
     stop();
@@ -121,7 +121,7 @@ const Game = (() => {
 
     const hearts = diff.hearts + boost('potion');
     s = {
-      level: options.level, difficulty: options.difficulty, hearts, heartsAtStart: hearts, coins: diff.coins + boost('piggy'),
+      level: options.level, difficulty: options.difficulty, hearts, heartsAtStart: hearts, coins: diff.coins + boost('piggy') + (options.helpers.hero ? 0 : Data.noHero.coins),
       waves: Data.waves(options.level, diff.waves), wave: 0, queue: [], spawnIn: 0, nextWaveIn: 12, clock: 0,
       ghosts: [], shots: [], fades: [], drops: [], towers: options.towers, met: new Set(),
       pads: Array.from({ length: Math.max(Maps[level.map].wide.pads.length, Maps[level.map].tall.pads.length) }, (_, i) => {
@@ -137,8 +137,14 @@ const Game = (() => {
     s.hero = { x: mid.x, y: mid.y, tx: mid.x, ty: mid.y, wait: 0, idle: 0, view: Art.hero(options.hero) };
     s.dog = { x: mid.x - 60, y: mid.y + 20, bark: Data.dog.barkEvery, view: Art.dog() };
     for (const o of [s.hero, s.dog]) { things.addChild(o.view); place(o.view, o); face(o.view, -1); }
+    setHelpers(options.helpers);
     if (options.going) restore(options.going);
     fit();
+  }
+  // Switches the hero and the dog on or off, also in the middle of a level.
+  function setHelpers(on) {
+    s.helpers = { ...on };
+    s.hero.view.visible = on.hero; s.dog.view.visible = on.dog;
   }
   function stop() {
     s = null;
@@ -171,7 +177,7 @@ const Game = (() => {
     for (const k in s.powers) s.powers[k] = Math.max(0, s.powers[k] - dt);
     stepWaves(dt); if (s.over) return;
     stepGhosts(dt); if (s.over) return;
-    stepTowers(dt); stepHero(dt); stepShots(dt); stepDrops(dt); stepDog(dt); stepFades(dt); stepHint();
+    stepTowers(dt); if (s.helpers.hero) stepHero(dt); stepShots(dt); stepDrops(dt); if (s.helpers.dog) stepDog(dt); stepFades(dt); stepHint();
   }
 
   function stepWaves(dt) {
@@ -201,7 +207,7 @@ const Game = (() => {
   function spawn(kind, d) {
     const what = Data.ghosts[kind], view = Art.ghost(what.looks || kind), bar = new PIXI.Graphics();
     view.addChild(bar);
-    const hp = what.hp * diff.ghostHp * (1 + Data.tougherEachWave * (s.wave - 1)) * (1 + Data.tougherEachLevel * s.level);
+    const hp = what.hp * diff.ghostHp * (s.helpers.hero ? 1 : Data.noHero.ghostHp[s.difficulty]) * (1 + Data.tougherEachWave * (s.wave - 1)) * (1 + Data.tougherEachLevel * s.level);
     const g = { kind, what, d, hp, max: hp, slow: 1, slowFor: 0, still: 0, fizz: 0, fizzFor: 0, guard: what.guard || 0, timer: 0, hidden: false,
       dir: 1, bob: rand(0, 6), view, bar, x: 0, y: 0 };
     s.ghosts.push(g); things.addChild(view);
@@ -247,7 +253,7 @@ const Game = (() => {
     const what = g.what;
     g.timer += dt;
     if (what.hides) {
-      const seen = dist(g, s.hero) < Data.hero.range || s.pads.some(p => p.tower && p.tower.kind === 'disco' && dist(p, g) < reach(p.tower));
+      const seen = s.helpers.hero && dist(g, s.hero) < Data.hero.range || s.pads.some(p => p.tower && p.tower.kind === 'disco' && dist(p, g) < reach(p.tower));
       g.hidden = !seen && g.timer % 6 > 3;
       g.view.alpha = g.hidden ? 0.35 : 1;
     }
@@ -459,7 +465,7 @@ const Game = (() => {
     place(view, o); things.addChild(view); s.drops.push(o);
   }
   function surprise(x, y, not) {
-    const kinds = Object.keys(Data.pickups.kinds).filter(k => k !== not);
+    const kinds = Object.keys(Data.pickups.kinds).filter(k => k !== not && s.helpers[Data.pickups.kinds[k].needs] !== false);
     drop(kinds[Math.floor(Math.random() * kinds.length)], x, y);
   }
   function collect(o) {
@@ -525,6 +531,7 @@ const Game = (() => {
     const pad = nearest(s.pads, q => q.tower ? 95 : 72, q => ({ x: q.x, y: q.y - (q.tower ? 55 : 0) }));
     if (pad && pad.tower && pad.tower.asleep) { pad.tower.asleep = 0; pad.tower.view.tint = 0xffffff; pad.tower.view.mood.kick = 1.5; Sound.play('build'); return; }
     if (pad) { Sound.play('tap'); return hooks.pad(pad); }
+    if (!s.helpers.hero) return;
     s.hero.tx = Math.max(30, Math.min(size.w - 30, p.x));
     s.hero.ty = Math.max(90, Math.min(size.h - 20, p.y));
     s.hero.idle = -4;          // on Easy, stay where the player asked for a while
@@ -618,7 +625,7 @@ const Game = (() => {
   }
 
   return {
-    hooks, boot, start, stop, step, toScreen, build, upgrades, upgrade, price, sell, sellValue, showRange, usePower, waitFor, nextWave, waiting,
+    hooks, boot, start, stop, setHelpers, step, toScreen, build, upgrades, upgrade, price, sell, sellValue, showRange, usePower, waitFor, nextWave, waiting,
     get state() { return s; },
   };
 })();

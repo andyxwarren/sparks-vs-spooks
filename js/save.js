@@ -1,14 +1,14 @@
 // Keeps every player's progress on this device. Nothing is ever sent anywhere.
 // One saved game looks like:
 //   { id, player: 'owl', hero: 'boy', stars: { '0': { easy: 3 } }, boosts: { shoes: 1 },
-//     pockets: ['freeze', 'storm'], seen: ['wisp'], played: time, going: a half-finished level or null }
+//     helpers: { hero: true, dog: true } (which of them come along), pockets: ['freeze', 'storm'], seen: ['wisp'], played: time, going: a half-finished level or null }
 const Save = (() => {
   const KEY = 'sparks-vs-spooks', MOST = 6;
   const players = ['owl', 'fox', 'cat', 'hedgehog', 'frog', 'badger', 'rabbit', 'dragon'];
   let all = { games: [], sound: true }, now = null;
 
   const usable = g => !!g && typeof g === 'object' && players.includes(g.player) && !!g.stars && typeof g.stars === 'object';
-  const whole = g => ({ hero: 'boy', boosts: {}, pockets: ['freeze', 'storm'], seen: [], played: 0, going: null, ...g });
+  const whole = g => ({ hero: 'boy', helpers: { hero: true, dog: true }, boosts: {}, pockets: ['freeze', 'storm'], seen: [], played: 0, going: null, ...g });
 
   function load() {
     let text = null;

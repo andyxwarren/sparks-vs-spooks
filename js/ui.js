@@ -102,20 +102,39 @@ const UI = (() => {
     screen('', ...parts);
   }
 
+  // Two switches: does the hero come along, and does the robot dog?
+  function helperSwitches() {
+    return ['hero', 'dog'].map(who => {
+      const label = () => `${pic(who === 'dog' ? 'dog' : Save.now.hero)}${Save.now.helpers[who] ? 'On' : 'Off'}`;
+      const paint = b => {
+        const on = Save.now.helpers[who];
+        b.innerHTML = pic(who === 'dog' ? 'dog' : Save.now.hero) + (on ? 'On' : 'Off'); b.classList.toggle('green', on); b.classList.toggle('off', !on);
+        b.setAttribute('aria-label', `${who === 'dog' ? 'Robot dog' : 'Inventor'} ${on ? 'on' : 'off'}`);
+      };
+      const b = button('', () => {
+        Save.change(g => { g.helpers = { ...g.helpers, [who]: !g.helpers[who] }; });
+        if (Game.state) Game.setHelpers(Save.now.helpers);
+        paint(b);
+      }, 'pill helper');
+      paint(b);
+      return b;
+    });
+  }
+
   // ---------- the star shop ----------
   function showShop() {
     const me = Save.now, grid = el('grid shop');
     for (const [name, b] of Object.entries(Data.boosts)) {
-      const have = me.boosts[name] || 0, cost = b.costs[have];
-      const item = button(`${pic(name)}<span>${b.name}</span><em>${b.costs.map((_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</em><small>${cost === undefined ? '✔' : pic('star') + cost}</small>`,
+      const have = me.boosts[name] || 0, cost = b.costs[have], resting = me.helpers[b.needs] === false;
+      const item = button(`${pic(name)}<span>${b.name}</span><em>${b.costs.map((_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</em><small>${resting ? 'Off' : cost === undefined ? '✔' : pic('star') + cost}</small>`,
         () => { if (Save.buy(name)) { Sound.play('surprise'); showShop(); } else Sound.play('no'); }, 'item' + (cost === undefined ? ' full' : ''));
-      item.disabled = cost === undefined || cost > Save.toSpend();
+      item.disabled = resting || cost === undefined || cost > Save.toSpend();
       grid.append(item);
     }
     screen('big', bar(showMap, 'Star shop', html('pill gold', `${pic('star')}<b>${Save.toSpend()}</b>`)), grid);
   }
 
-  // ---------- saved games and sound ----------
+  // ---------- settings: helpers, sound and saved games ----------
   function showGames() {
     const me = Save.now, mine = Save.of(me.player), full = mine.length >= Save.MOST;
     const list = el('saves', ...mine.map(g => {
@@ -130,7 +149,7 @@ const UI = (() => {
     fresh.disabled = full;
     const more = el('choices', fresh, button(Save.sound ? '🔊 Sound on' : '🔇 Sound off', () => { Save.sound = !Save.sound; showGames(); }, 'pill'));
     if (!framed) more.append(button('Save to a file', saveFile, 'pill'), button('Open a file', openFile, 'pill'));
-    screen('', bar(showMap, 'Saved games'), list, more);
+    screen('', bar(showMap, 'Settings'), html('hint', 'Helpers'), el('choices', ...helperSwitches()), html('hint', 'Saved games'), list, more);
   }
   function askDelete(g) {
     screen('', title('Delete this game?'), html('hint', `${pic('star')} ${Save.starsIn(g)} stars will be gone for good.`),
@@ -158,7 +177,7 @@ const UI = (() => {
     const me = Save.now;
     screen('', title(Data.levels[level].name), html('hint', 'Here they come…'));
     if (!going) Save.change(g => { g.going = null; });
-    await Game.start({ level, difficulty, hero: me.hero, boosts: me.boosts, pockets: me.pockets, towers: Save.unlocked(Data.towers), going });
+    await Game.start({ level, difficulty, hero: me.hero, helpers: me.helpers, boosts: me.boosts, pockets: me.pockets, towers: Save.unlocked(Data.towers), going });
     $('veil').hidden = true; $('hud').hidden = false;
     drawPowers(); Sound.music(Save.sound);
   }
@@ -171,7 +190,7 @@ const UI = (() => {
       button(`<b>▶</b><span>Carry on</span>`, () => { s.paused = false; $('veil').hidden = true; Sound.music(Save.sound); }, 'choice easy'),
       button(`<b>↻</b><span>Start again</span>`, () => play(s.level, s.difficulty), 'choice'),
       button(`<b>◀</b><span>Leave</span>`, showMap, 'choice')),
-      el('choices', button(Save.sound ? '🔊 Sound on' : '🔇 Sound off', b => { Save.sound = !Save.sound; b.textContent = Save.sound ? '🔊 Sound on' : '🔇 Sound off'; }, 'pill')));
+      el('choices', ...helperSwitches(), button(Save.sound ? '🔊 Sound on' : '🔇 Sound off', b => { Save.sound = !Save.sound; b.textContent = Save.sound ? '🔊 Sound on' : '🔇 Sound off'; }, 'pill')));
   }
 
   function showEnd({ won, stars }) {

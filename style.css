@@ -65,6 +65,9 @@ h1 { margin: 0; font-size: calc(var(--u) * 4.2); line-height: 1; }
 .pill img { height: calc(var(--u) * 4); }
 .pill.gold { background: var(--gold); } .pill.green { background: var(--green); } .pill.red { background: #ff9c94; } .pill.wide { align-self: center; }
 
+.helper { min-width: calc(var(--u) * 13); } .helper img { height: calc(var(--u) * 6.5); }
+.helper.off { background: #d9d3e0; } .helper.off img { filter: grayscale(1); opacity: .45; }
+
 .choices { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.6); justify-content: center; }
 .choice { width: calc(var(--u) * 16.5); padding: var(--u); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .3); }
 .choice > img { height: calc(var(--u) * 10); object-fit: contain; }

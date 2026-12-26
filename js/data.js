@@ -25,7 +25,7 @@ const Data = {
     bigclanker:  { name: 'Big Clanker', hp: 700, speed: 32, coins: 70, hurts: 5, looks: 'clanker', size: 1.6, boss: true, armour: { zap: 0.7 } },
     pumpkinking: { name: 'The Pumpkin King', hp: 1100, speed: 28, coins: 120, hurts: 8, size: 1.9, boss: true, calls: 'wisp' },
     conductor:   { name: 'The Bone Conductor', hp: 1500, speed: 28, coins: 140, hurts: 8, size: 1.9, boss: true, hurries: 1.45 },
-    granny:      { name: 'Granny Gloom', hp: 2000, speed: 26, coins: 160, hurts: 8, size: 1.9, boss: true, sleeps: 5 },
+    granny:      { name: 'Granny Gloom', hp: 1700, speed: 26, coins: 160, hurts: 8, size: 1.9, boss: true, sleeps: 5 },
   },
   tougherEachWave: 0.12,    // each wave's spooks have this much more health than the wave before
   tougherEachLevel: 0.055,  // and each level's this much more than the level before
@@ -67,6 +67,9 @@ const Data = {
   sellBack: 0.7,
 
   hero: { speed: 280, range: 165, every: 0.5, damage: 8 },
+  // With the hero switched off, spooks have this much of their usual health and there are more coins to start,
+  // so that towers alone can win.
+  noHero: { ghostHp: { easy: 0.75, medium: 0.9, hard: 0.75 }, coins: 80 },
   dog: { speed: 330, barkEvery: 14, barkRange: 190, barkSlow: 0.5 },
 
   // Buttons the player taps; each refills over time. The player carries three into a level.
@@ -81,24 +84,26 @@ const Data = {
   },
 
   // Surprises spooks sometimes drop. Tap one, or the robot dog fetches it.
+  // needs: only dropped while that helper is switched on.
   pickups: {
     chance: 0.13,
     kinds: {
       gold:    { art: 'coin', coins: 40 },
       heart:   { art: 'heart', hearts: 1 },
       wrench:  { art: 'tools', lasts: 8 },              // every tower works twice as fast
-      bone:    { art: 'bone', slow: 0.45, lasts: 6 },   // the robot dog barks and every spook slows down
+      bone:    { art: 'bone', slow: 0.45, lasts: 6, needs: 'dog' },   // the robot dog barks and every spook slows down
       magnet:  { art: 'magnet', lasts: 10 },            // coins count double
-      shoes:   { art: 'shoes', lasts: 10 },             // the hero runs and zaps twice as fast
+      shoes:   { art: 'shoes', lasts: 10, needs: 'hero' }, // the hero runs and zaps twice as fast
       bang:    { art: 'bomb', damage: 60, blast: 170 }, // goes off where it lies
       present: { art: 'present' },                      // two surprises in one
     },
   },
 
   // Bought with stars between levels and kept for good. each: what one step adds.
+  // needs: only useful while that helper is switched on.
   boosts: {
-    mallet:    { name: 'Stronger zapper',      each: 0.25, costs: [2, 4, 7] },
-    shoes:     { name: 'Faster hero',          each: 0.12, costs: [2, 4, 7] },
+    mallet:    { name: 'Stronger zapper',      each: 0.25, costs: [2, 4, 7], needs: 'hero' },
+    shoes:     { name: 'Faster hero',          each: 0.12, costs: [2, 4, 7], needs: 'hero' },
     telescope: { name: 'Towers reach further', each: 0.05, costs: [3, 5, 8] },
     toolbox:   { name: 'Faster towers',        each: 0.07, costs: [3, 6, 9] },
     piggy:     { name: 'More coins to start',  each: 35,   costs: [2, 4, 6] },
@@ -107,7 +112,7 @@ const Data = {
     bomb:      { name: 'Bigger bangs',         each: 0.1,  costs: [3, 5, 8] },
     clock:     { name: 'Powers refill faster', each: 0.1,  costs: [2, 4, 7] },
     present:   { name: 'More surprises',       each: 0.05, costs: [2, 4, 6] },
-    megaphone: { name: 'Louder dog',           each: 1,    costs: [3, 5, 8] },   // the dog barks now and then, slowing spooks near it
+    megaphone: { name: 'Louder dog',           each: 1,    costs: [3, 5, 8], needs: 'dog' },   // the dog barks now and then, slowing spooks near it
     key:       { name: 'Carry one more power', each: 1,    costs: [6] },
   },
 
