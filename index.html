@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sparks vs Spooks</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Sparks vs Spooks"><meta name="theme-color" content="#2a1a45">
+<link rel="stylesheet" href="style.css"></head><body>
+<div id="stage"></div>
+<div id="hud" hidden>
+ <div id="stats"><span id="hearts"></span><span id="coins"></span><span id="wave"></span></div>
+ <div id="tools"><button id="speed" aria-label="Speed"></button><button id="pause" aria-label="Pause">⏸</button></div>
+ <div id="powers"></div>
+ <button id="next" hidden></button>
+</div>
+<div id="ring" hidden></div>
+<div id="banner" role="status" hidden></div>
+<div id="veil"><section id="panel"><h1>Sparks vs Spooks</h1><p>Waking the spooks…</p></section></div>
+<script src="pixi.min.js"></script><script src="unsafe-eval.min.js"></script>
+<script src="js/data.js"></script><script src="js/maps.js"></script><script src="js/save.js"></script><script src="js/sound.js"></script>
+<script src="js/art.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+<script>
+// keep a copy on the device; a new version only takes over at once if the game has just been opened
+if ('serviceWorker' in navigator) {
+  const had = navigator.serviceWorker.controller, opened = Date.now();
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && Date.now() - opened < 15000 && !Game.state) location.reload(); });
+}
+</script>
+</body></html>
