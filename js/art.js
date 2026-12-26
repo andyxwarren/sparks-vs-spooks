@@ -16,7 +16,7 @@ const Art = (() => {
   // the picture of a tower at a stage
   const look = (kind, step, pick) => { const own = `${kind}-${step === 1 ? 2 : pick ? 'b' : 'a'}`; return step && grown.includes(own) ? own : kind; };
   names.push(...grown, 'storm', 'toolbox', 'potion', 'snowbomb', 'clock', 'megaphone');     // the specials' badges
-  const file = name => `art/${name}.webp`;
+  const file = name => Update.url(`art/${name}.webp`);
 
   async function loadOne(name) {
     if (tex[name]) return tex[name];
@@ -258,5 +258,6 @@ const Art = (() => {
     return g;
   }
 
-  return { load, loadMap, file, look, ghost, hero, dog, tower, map, front, pickup, coin, shot, icon };
+  const needed = names.map(n => `art/${n}.webp`);
+  return { needed, load, loadMap, file, look, ghost, hero, dog, tower, map, front, pickup, coin, shot, icon };
 })();

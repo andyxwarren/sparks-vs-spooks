@@ -149,8 +149,9 @@ const UI = (() => {
     const fresh = button('New game', () => { worldShown = null; showHeroes(me.player); }, 'pill green');
     fresh.disabled = full;
     const more = el('choices', fresh, button(Save.sound ? '🔊 Sound on' : '🔇 Sound off', () => { Save.sound = !Save.sound; showGames(); }, 'pill'));
+    const version = el('about'); version.id = 'version'; version.textContent = Update.about();
     if (!framed) more.append(button('Save to a file', saveFile, 'pill'), button('Open a file', openFile, 'pill'));
-    screen('', bar(showMap, 'Settings'), html('hint', 'Helpers'), el('choices', ...helperSwitches()), html('hint', 'Saved games'), list, more);
+    screen('', bar(showMap, 'Settings'), html('hint', 'Helpers'), el('choices', ...helperSwitches()), html('hint', 'Saved games'), list, more, version);
   }
   function askDelete(g) {
     screen('', title('Delete this game?'), html('hint', `${pic('star')} ${Save.starsIn(g)} stars will be gone for good.`),
@@ -299,6 +300,7 @@ const UI = (() => {
   }
 
   async function begin() {
+    await Update.prepare(Art.needed, (n, of) => { $('panel').querySelector('p').textContent = `Waking the spooks… ${n} of ${of}`; });
     await Game.boot($('stage'));
     Object.assign(Game.hooks, { pad: openRing, tapped: closeRing, turned: closeRing, end: showEnd, banner, superMove, newGhost, saved: going => Save.change(g => { g.going = going; }) });
     $('speed').addEventListener('click', () => { const s = Game.state; s.speed = s.speed === 1 ? 2 : 1; });
@@ -308,6 +310,7 @@ const UI = (() => {
     document.addEventListener('visibilitychange', () => { if (document.hidden && Game.state && !Game.state.paused) showPause(); });
     showPlayers();
     refresh();
+    Update.start();
   }
   begin();
 })();

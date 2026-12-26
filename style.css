@@ -51,6 +51,13 @@ button:disabled { filter: grayscale(1); opacity: .5; cursor: default; }
 #banner.pop { animation: pop .35s ease-out; }
 @keyframes pop { from { transform: translateX(-50%) scale(.4); opacity: 0; } 70% { transform: translateX(-50%) scale(1.12); } }
 
+/* a new version, offered on the menus but never during a level */
+#update { position: fixed; left: 50%; bottom: max(calc(var(--u) * 1.5), env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7; white-space: nowrap;
+  background: var(--green); padding: calc(var(--u) * 1.4) calc(var(--u) * 3); font-size: calc(var(--u) * 3.2); }
+#update:disabled { filter: none; opacity: 1; background: var(--paper); font-size: calc(var(--u) * 2.2); padding: calc(var(--u) * .7) calc(var(--u) * 2); }
+#hud:not([hidden]) ~ #update { display: none; }
+.about { font-size: calc(var(--u) * 1.8); opacity: .75; }
+
 /* ---------- menus ---------- */
 #veil { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(20, 12, 36, .74);
   padding: max(var(--u), env(safe-area-inset-top)) max(var(--u), env(safe-area-inset-right)) max(var(--u), env(safe-area-inset-bottom)) max(var(--u), env(safe-area-inset-left)); }

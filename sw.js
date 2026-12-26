@@ -1,5 +1,36 @@
-// Keeps a copy of the game on the device so it opens without the internet.
-const NAME = 'sparks-d6265217', FILES = ["./", "art/bat.webp", "art/blueprint.webp", "art/bomb.webp", "art/bone.webp", "art/boy.webp", "art/butler.webp", "art/clanker.webp", "art/clock.webp", "art/coin.webp", "art/conductor.webp", "art/disco-2.webp", "art/disco-a.webp", "art/disco-b.webp", "art/disco.webp", "art/dog.webp", "art/firework.webp", "art/fridge-2.webp", "art/fridge-a.webp", "art/fridge-b.webp", "art/fridge.webp", "art/girl.webp", "art/granny.webp", "art/gum-2.webp", "art/gum-a.webp", "art/gum-b.webp", "art/gum.webp", "art/heart.webp", "art/hoover-2.webp", "art/hoover-a.webp", "art/hoover-b.webp", "art/hoover.webp", "art/hourglass.webp", "art/jar.webp", "art/jelly.webp", "art/key.webp", "art/knight.webp", "art/magnet.webp", "art/mallet.webp", "art/map-attic-tall.webp", "art/map-attic-wide.webp", "art/map-crypts-tall.webp", "art/map-crypts-wide.webp", "art/map-farm-tall.webp", "art/map-farm-wide.webp", "art/map-garden-tall-front1.webp", "art/map-garden-tall-front2.webp", "art/map-garden-tall.webp", "art/map-garden-wide.webp", "art/map-gates-tall.webp", "art/map-gates-wide.webp", "art/map-hall-tall.webp", "art/map-hall-wide.webp", "art/map-market-tall.webp", "art/map-market-wide.webp", "art/map-pumpkin-tall.webp", "art/map-pumpkin-wide.webp", "art/map-willow-tall-front1.webp", "art/map-willow-tall-front2.webp", "art/map-willow-tall-front3.webp", "art/map-willow-tall.webp", "art/map-willow-wide-front1.webp", "art/map-willow-wide.webp", "art/megaphone.webp", "art/p-badger.webp", "art/p-cat.webp", "art/p-dragon.webp", "art/p-fox.webp", "art/p-frog.webp", "art/p-hedgehog.webp", "art/p-owl.webp", "art/p-rabbit.webp", "art/peekaboo.webp", "art/piggy.webp", "art/potion.webp", "art/present.webp", "art/pumpkinking.webp", "art/rocket-2.webp", "art/rocket-a.webp", "art/rocket-b.webp", "art/rocket.webp", "art/shield.webp", "art/shoes.webp", "art/snowbomb.webp", "art/star.webp", "art/storm.webp", "art/tealady.webp", "art/telescope.webp", "art/toolbox.webp", "art/tools.webp", "art/wisp.webp", "art/zap-2.webp", "art/zap-a.webp", "art/zap-b.webp", "art/zap.webp", "art/zoomer.webp", "fonts/f0.woff2", "fonts/f1.woff2", "fonts/fonts.css", "icon-180.png", "icon-192.png", "js/art.js", "js/data.js", "js/game.js", "js/maps.js", "js/save.js", "js/sound.js", "js/ui.js", "manifest.json", "pixi.min.js", "style.css", "unsafe-eval.min.js"];
-self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(n => n.startsWith('sparks-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', e => { if (e.request.method === 'GET') e.respondWith(caches.open(NAME).then(c => c.match(e.request, { ignoreSearch: true })).then(hit => hit || fetch(e.request))); });
+// Opens the game with or without the internet. js/update.js does the storing.
+// The page comes fresh whenever the internet answers in time, so a new version shows the first time it is opened.
+const STORE = 'svs-files', SAVED = './?saved';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+
+const late = ms => new Promise((_, no) => setTimeout(() => no(new Error('too slow')), ms));
+async function oldCopy(request) {                              // copies made by versions before 26 December 2026
+  for (const name of await caches.keys()) {
+    const hit = name.startsWith('sparks-') && await (await caches.open(name)).match(request, { ignoreSearch: true });
+    if (hit) return hit;
+  }
+}
+async function page(request) {
+  const saved = await (await caches.open(STORE)).match(SAVED) || await oldCopy('./');
+  if (saved && request.url.endsWith('?saved')) return saved;
+  try {
+    const fresh = await Promise.race([fetch('./', { cache: 'no-cache' }), ...(saved ? [late(4000)] : [])]);
+    if (fresh.ok || !saved) return fresh;
+  } catch (e) { if (!saved) throw e; }
+  return saved;
+}
+async function file(request) {
+  const store = await caches.open(STORE), any = () => store.match(request, { ignoreSearch: true });
+  if (!new URL(request.url).search) return await oldCopy(request) || await any() || fetch(request);     // a page from an older version
+  const hit = await store.match(request);
+  if (hit) return hit;
+  // a picture from another version is better than none; a script from another version isn't
+  try { return await fetch(request); } catch (e) { const other = request.destination !== 'script' && (await any() || await oldCopy(request)); if (other) return other; throw e; }
+}
+self.addEventListener('fetch', e => {
+  const { method, url, mode, cache } = e.request, home = new URL('./', self.location).href;
+  if (method !== 'GET' || !url.startsWith(home) || cache === 'no-store') return;
+  if (mode !== 'navigate') return e.respondWith(file(e.request));
+  if (['', 'index.html'].includes(url.slice(home.length).split(/[?#]/)[0])) e.respondWith(page(e.request));
+});
