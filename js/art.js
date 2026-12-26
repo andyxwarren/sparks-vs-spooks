@@ -33,7 +33,7 @@ const Art = (() => {
   // Maps are big, so only the ones in use are kept.
   async function loadMap(map, way) {
     const name = `map-${map}-${way}`;
-    await loadOne(name);
+    await Promise.all([name, ...(Maps[map][way].fronts || []).map(f => f.art)].map(loadOne));
     for (const other of Object.keys(tex)) if (other.startsWith('map-') && !other.startsWith(`map-${map}-`)) { tex[other].destroy(true); delete tex[other]; }
   }
 
@@ -238,6 +238,15 @@ const Art = (() => {
     return s;
   }
 
+  // Something painted on the map that spooks go behind. Its y is its foot, so it takes its turn among the things standing on the map.
+  function front(f) {
+    const s = new PIXI.Sprite(tex[f.art]);
+    s.width = f.w; s.height = f.h;
+    s.pivot.y = (f.foot - f.y) / s.scale.y;
+    s.position.set(f.x, f.foot);
+    return s;
+  }
+
   const pickup = kind => icon(Data.pickups.kinds[kind].art, 62);
   const coin = () => icon('coin', 36);
   // a shot in flight: a blob of gum or a firework (painted pointing up and to the right)
@@ -249,5 +258,5 @@ const Art = (() => {
     return g;
   }
 
-  return { load, loadMap, file, look, ghost, hero, dog, tower, map, pickup, coin, shot, icon };
+  return { load, loadMap, file, look, ghost, hero, dog, tower, map, front, pickup, coin, shot, icon };
 })();

@@ -3,7 +3,7 @@
 const Game = (() => {
   const hooks = { pad() {}, end() {}, banner() {}, tapped() {}, newGhost() {}, saved() {}, turned() {}, superMove() {} };
   let app, world, ground, things, effects, rangeRing, hint;
-  let level, diff, way = 'wide', size = Data.size.wide, path, s = null, hurry = 1, boosts = {};
+  let level, diff, way = 'wide', size = Data.size.wide, path, s = null, hurry = 1, fronts = [], boosts = {};
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -79,6 +79,8 @@ const Game = (() => {
     path = buildPath(level.back ? points.slice().reverse() : points);
     ground.removeChildren().forEach(c => c.destroy());
     ground.addChild(Art.map(level.map, way));
+    for (const f of fronts) f.destroy();
+    fronts = (Maps[level.map][way].fronts || []).map(f => things.addChild(Art.front(f)));
     hurry = Math.max(0.7, Math.min(1.15, path.length / Data.usualPath));
   }
 
@@ -148,7 +150,7 @@ const Game = (() => {
     s.hero.view.visible = on.hero; s.dog.view.visible = on.dog;
   }
   function stop() {
-    s = null;
+    s = null; fronts = [];
     if (world) world.pivot.set(0);
     if (world) world.removeChildren().forEach(c => c.destroy({ children: true }));
   }
@@ -543,7 +545,7 @@ const Game = (() => {
   function drop(kind, x, y, coins) {
     const view = kind === 'coin' ? Art.coin() : Art.pickup(kind);
     const o = { kind, x: Math.max(40, Math.min(size.w - 40, x)), y: Math.max(60, Math.min(size.h - 40, y)), coins, age: 0, view };
-    place(view, o); things.addChild(view); s.drops.push(o);
+    place(view, o); effects.addChild(view); s.drops.push(o);      // on top, so nothing painted can hide it
   }
   function surprise(x, y, not) {
     const kinds = Object.keys(Data.pickups.kinds).filter(k => k !== not && s.helpers[Data.pickups.kinds[k].needs] !== false);
