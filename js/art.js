@@ -11,9 +11,10 @@ const Art = (() => {
     'wisp', 'zoomer', 'clanker', 'jelly', 'bat', 'peekaboo', 'tealady', 'butler', 'knight', 'pumpkinking', 'conductor', 'granny',
     'zap', 'gum', 'rocket', 'fridge', 'hoover', 'disco',
     'heart', 'coin', 'star', 'tools', 'bone', 'magnet', 'firework', 'jar', 'shoes', 'bomb', 'present'];
-  // Paintings of upgraded towers, added here as they arrive: <tower>-2 is the second stage,
-  // <tower>-a and <tower>-b the two specials. Until then a tower keeps its first picture and grows.
-  const grown = [];
+  // Paintings of upgraded towers: <tower>-2 is the second stage, <tower>-a and <tower>-b the two specials.
+  const grown = ['zap', 'gum', 'rocket', 'fridge', 'hoover', 'disco'].flatMap(k => [`${k}-2`, `${k}-a`, `${k}-b`]);
+  // the picture of a tower at a stage
+  const look = (kind, step, pick) => { const own = `${kind}-${step === 1 ? 2 : pick ? 'b' : 'a'}`; return step && grown.includes(own) ? own : kind; };
   names.push(...grown, 'storm', 'toolbox', 'potion', 'snowbomb', 'clock', 'megaphone');     // the specials' badges
   const file = name => `art/${name}.webp`;
 
@@ -107,6 +108,16 @@ const Art = (() => {
     disco:   { bend: 'tower', wide: 138, foot: [0.5, 0.88], native: 1, grid: 9, muzzle: [0.5, 0.1] },
   };
 
+  // Upgraded towers: where their shots leave from, and base, how much of the picture's width the stone base takes up.
+  const forms = {
+    'zap-2': { muzzle: [0.5, 0.08] }, 'zap-a': { muzzle: [0.43, 0.07] }, 'zap-b': { muzzle: [0.47, 0.1] },
+    'gum-2': { muzzle: [0.87, 0.2] }, 'gum-a': { muzzle: [0.87, 0.16] }, 'gum-b': { muzzle: [0.8, 0.1] },
+    'rocket-2': { muzzle: [0.5, 0.1] }, 'rocket-a': { muzzle: [0.5, 0.1] }, 'rocket-b': { muzzle: [0.5, 0.15] },
+    'fridge-2': { muzzle: [0.6, 0.12] }, 'fridge-a': { muzzle: [0.45, 0.15] }, 'fridge-b': { muzzle: [0.28, 0.16], base: 0.87 },
+    'hoover-2': { muzzle: [0.22, 0.1] }, 'hoover-a': { muzzle: [0.92, 0.42], base: 0.92 }, 'hoover-b': { muzzle: [0.25, 0.42], base: 0.92 },
+  };
+  for (const name of grown) { const f = forms[name] || {}, first = kinds[name.split('-')[0]]; kinds[name] = { ...first, foot: [0.5, 0.86], ...f, wide: first.wide / (f.base || 1) }; }
+
   function puppet(name, kind = kinds[name], size = 1) {
     const texture = tex[name], w = texture.width, h = texture.height, n = kind.grid;
     const view = new PIXI.Container();
@@ -161,11 +172,11 @@ const Art = (() => {
     view.addChildAt(shadow(30), 0);
     return view;
   }
-  // A tower gets bigger at every stage. From the special on it stands in a pool of coloured light, with
+  // A tower changes shape when upgraded and gets a little bigger at every stage. From the special on it stands in a pool of coloured light, with
   // sparks circling it and a badge above; at the last stage the badge is the button for its super move.
   function tower(kind, step, pick, art) {
-    const own = step === 1 ? `${kind}-2` : `${kind}-${pick ? 'b' : 'a'}`, glow = Data.towers[kind].glow;
-    const view = puppet(step && tex[own] ? own : kind, kinds[kind], 1 + step * 0.055);
+    const own = look(kind, step, pick), glow = Data.towers[kind].glow;
+    const view = puppet(own, kinds[own], 1 + step * 0.04);
     const bend = view.animate, sparks = [];
     view.sortableChildren = true;
     for (let i = 0; i < step; i++) {
@@ -238,5 +249,5 @@ const Art = (() => {
     return g;
   }
 
-  return { load, loadMap, file, ghost, hero, dog, tower, map, pickup, coin, shot, icon };
+  return { load, loadMap, file, look, ghost, hero, dog, tower, map, pickup, coin, shot, icon };
 })();

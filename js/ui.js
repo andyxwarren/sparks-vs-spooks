@@ -264,11 +264,11 @@ const UI = (() => {
       for (const kind of Game.state.towers) ring.append(choice(kind, '', Data.towers[kind].steps[0], () => Game.build(pad, kind)));
       Game.showRange(pad, Data.towers.zap.steps[0].range);
     } else {
-      Game.upgrades(pad).forEach((stats, i) => ring.append(choice(stats.art || 'star', stats.name, stats, () => Game.upgrade(pad, i))));
+      Game.upgrades(pad).forEach((stats, i) => ring.append(choice(Art.look(pad.tower.kind, pad.tower.step + 1, pad.tower.step === 1 ? i : pad.tower.pick), stats.name, stats, () => Game.upgrade(pad, i))));
       ring.append(button(`${pic('coin')}<span>Sell</span><small>+${Game.sellValue(pad)}</small>`, () => { Game.sell(pad); closeRing(); }, 'pick sell'));
       Game.showRange(pad, pad.tower.stats.range);
     }
-    ring.className = ring.children.length > 3 ? 'many' : '';
+    ring.className = ring.children.length > 3 ? 'many' : pad.tower ? 'grow' : '';
     ring.hidden = false;
     // above the spot if there is room, otherwise below it, and always on the screen
     const w = ring.offsetWidth, h = ring.offsetHeight, above = at.y - h - (pad.tower ? 205 : 60) * at.k;
