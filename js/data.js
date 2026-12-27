@@ -5,9 +5,9 @@ const Data = {
   // Easy suits a young child who can't read yet; Hard is for older children.
   // heroHunts: the hero goes after spooks without being told to.  autoSuper: super moves go off by themselves if not tapped.
   difficulty: {
-    easy:   { art: 'wisp',    label: 'Easy',   ghostHp: 0.7,  ghostSpeed: 0.8,  hearts: 20, coins: 240, waves: 6,  heroPower: 2.0, reward: 1.5, heroHunts: true, autoSuper: true },
-    medium: { art: 'zoomer',  label: 'Medium', ghostHp: 1.0,  ghostSpeed: 1.0,  hearts: 12, coins: 190, waves: 8,  heroPower: 1.0, reward: 1.3 },
-    hard:   { art: 'clanker', label: 'Hard',   ghostHp: 1.4, ghostSpeed: 1.05, hearts: 10, coins: 210, waves: 11, heroPower: 1.0, reward: 1.1 },
+    easy:   { art: 'wisp',    label: 'Easy',   ghostHp: 0.7,  ghostSpeed: 0.8,  hearts: 20, coins: 240, waves: 7,  heroPower: 2.0, reward: 1.5, heroHunts: true, autoSuper: true },
+    medium: { art: 'zoomer',  label: 'Medium', ghostHp: 1.15, ghostSpeed: 1.0,  hearts: 12, coins: 190, waves: 11,  heroPower: 1.0, reward: 1.3 },
+    hard:   { art: 'clanker', label: 'Hard',   ghostHp: 1.6, ghostSpeed: 1.05, hearts: 10, coins: 210, waves: 14, heroPower: 1.0, reward: 1.1 },
   },
 
   // cost: how much of a wave's allowance one of these uses up.  armour: shots that do less to it.
@@ -27,7 +27,7 @@ const Data = {
     conductor:   { name: 'The Bone Conductor', hp: 1500, speed: 28, coins: 140, hurts: 8, size: 1.9, boss: true, hurries: 1.45 },
     granny:      { name: 'Granny Gloom', hp: 1700, speed: 26, coins: 160, hurts: 8, size: 1.9, boss: true, sleeps: 5 },
   },
-  tougherEachWave: 0.17,    // each wave's spooks have this much more health than the wave before
+  tougherEachWave: 0.2,     // each wave's spooks have this much more health than the wave before
   tougherEachLevel: 0.055,  // and each level's this much more than the level before
 
   // A tower has five stages: built, stronger, one of two specials, then two bigger versions of that special.
